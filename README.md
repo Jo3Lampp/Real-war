@@ -1,4 +1,4 @@
-# Real War: Nick, Marissa and Joe Edition
+# Real War Colab
 
 A prototype phone game: hold the bridge against the horde and climb to the Last Light.
 
