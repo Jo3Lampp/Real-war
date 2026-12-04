@@ -600,7 +600,7 @@ function draw(){
   ctx.fillStyle='#1a0a0ccc';rr(bx,14,bw,24,12);ctx.fill();ctx.fillStyle=G.boss?'#d8322a':'#e0a020';rr(bx,14,Math.max(24,bw*pct),24,12);ctx.fill();
   label(G.boss?'BOSS · '+Math.max(0,Math.ceil(G.boss.hp)).toLocaleString():'Level '+G.lv+' · '+Math.floor(pct*100)+'%',bx+bw/2,32,14,'#fff');
   ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(W-38,26,14,0,7);ctx.fill();ctx.fillStyle='#222';ctx.beginPath();ctx.arc(W-43,24,3,0,7);ctx.arc(W-33,24,3,0,7);ctx.fill();ctx.fillRect(W-42,31,8,3);
-  label('● '+G.coins,12,62,15,'#ffd84a','left');label(w.n,W-12,62,15,w.c,'right');gunShape(ctx,G.tier,W-34,82,.62,true);
+  label('● '+G.coins,12,62,15,'#ffd84a','left');if(boostM()>1)label('×'+boostM()+' coins · '+boostLeft(),12,80,11,'#7dff9a','left');label(w.n,W-12,62,15,w.c,'right');gunShape(ctx,G.tier,W-34,82,.62,true);
   if(G.intel&&G.boss)label('INTEL +20%',W/2,62,12,'#7dff9a');
   if(G.intro>0){var ia=Math.min(1,G.intro/.5),cy=H*.36;ctx.globalAlpha=ia;ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(0,cy-62,W,G.mod||G.big?132:104);
     label('LEVEL '+G.lv,W/2,cy-22,34,'#fff');label('LAYER '+layerNo(G.lv)+' · '+TH().name.toUpperCase()+' · '+(((G.lv-1)%LAYER)+1)+'/'+LAYER,W/2,cy+12,16,'#ffd84a');
@@ -652,6 +652,13 @@ function bindUps(root,again){Array.prototype.forEach.call(root.querySelectorAll(
 function advOn(){return S.level>=10}
 var UPS=[['squad','Squad +3'],['dmg','Damage +15%'],['fire','Fire rate +12%']];
 function progress(){return G.boss?.85+.15*Math.max(0,1-G.boss.hp/G.boss.max):.85*Math.min(1,G.t/G.T)}
+var BOOST_MIN=10,BOOST_STEP=.5,BOOST_MAX=3; // Coin Boost: each ad raises the multiplier and restarts the timer
+function boostM(){if(!S.boostUntil||Date.now()>=S.boostUntil){if(S.boostM&&S.boostM!==1){S.boostM=1;save()}return 1}return S.boostM||1}
+function boostLeft(){var ms=(S.boostUntil||0)-Date.now();if(ms<=0)return'';var t=Math.ceil(ms/1000);return Math.floor(t/60)+':'+('0'+t%60).slice(-2)}
+function boostBtn(){if(!adsOn())return'';var m=boostM(),nx=Math.min(BOOST_MAX,m+BOOST_STEP),mx=m>=BOOST_MAX;
+  return '<button class="ad" id="bboost" style="width:100%"'+(canOffer(false)?'':' disabled')+'>Coin Boost '+(m>1?'×'+m+(mx?' (max)':' → ×'+nx):'×'+nx)+'<small>'+(m>1?'<span id="boostT">'+boostLeft()+'</span> left · '+(mx?'restart timer':'raise + restart'):'All coins for '+BOOST_MIN+' min')+' · '+offerLabel(false)+'</small></button>'}
+function bindBoost(again){var b=$('bboost');if(b)b.onclick=function(){requestAd('Coin Boost',function(){S.boostM=Math.min(BOOST_MAX,boostM()+BOOST_STEP);S.boostUntil=Date.now()+BOOST_MIN*60000;save();again();toast('Coins ×'+S.boostM+' for '+BOOST_MIN+' minutes')},false)}}
+setInterval(function(){var e=$('boostT');if(!e)return;var l=boostLeft();if(l){e.textContent=l;e.style.color=(S.boostUntil-Date.now()<120000)?'#ffd84a':''}else if(mode==='home')home()},1000);
 var SAVEUI=false;
 function saveCode(){return 'RW1.'+btoa(unescape(encodeURIComponent(JSON.stringify(S))))}
 function loadCode(t){try{t=String(t).trim();if(t.indexOf('RW1.')!==0)return false;var o=JSON.parse(decodeURIComponent(escape(atob(t.slice(4)))));if(!o||typeof o.level!=='number'||o.level<1||!o.up)return false;var f=fresh();for(var k in o)f[k]=o[k];S=f;migrate();save();return true}catch(e){return false}}
@@ -669,7 +676,7 @@ function home(){
     var pl=SEL||S.level,nl=genLevel(pl);h+='<button class="play" id="bplay">'+(SEL?'Replay':'Play')+' level '+pl+'<small>'+THEMES[zoneOf(pl)].name+(pl%5===0?' · Boss':nl.mod?' · '+nl.mod.n:'')+'</small></button>';
     if(SEL)h+='<button class="ghost" id="blatest">Back to level '+S.level+'</button>';else if(S.level>1)h+='<div class="note" style="text-align:center">Tap a cleared level on the map to replay it</div>';
     if(!adsOn())h+='<div class="note">No ad offers until level '+AD_UNLOCK+'. Forced ads: never.</div>';
-    else{h+='<div class="sec">Optional ads · '+S.ads+' / '+AD_CAP+' today'+(S.pass?' · Pass':'')+'</div><div class="row">';
+    else{h+='<div class="sec">Optional ads · '+S.ads+' / '+AD_CAP+' today'+(S.pass?' · Pass':'')+'</div>'+boostBtn()+'<div class="row">';
       h+='<button class="ad grow" id="bintel"'+(intelNext||!canOffer(false)?' disabled':'')+'>Boss Intel<small>'+(intelNext?'Ready':'+20% dmg')+'</small></button>';
       if(!S.pass)h+='<button class="ad grow" id="bbank"'+(S.tokens>=TOKEN_CAP||!adsLeft()?' disabled':'')+'>Ad Bank<small>'+S.tokens+' / '+TOKEN_CAP+'</small></button>';
       h+='<button class="ad grow" id="bcrate"'+(S.crateDay===today()||!adsLeft()?' disabled':'')+'>Crate<small>'+(S.crateDay===today()?'Opened':'Daily')+'</small></button></div>'}
@@ -711,6 +718,7 @@ function home(){
   Array.prototype.forEach.call($('home').querySelectorAll('[data-buy]'),function(b){b.onclick=function(){if(buy(b.dataset.buy,b))home()}});
   Array.prototype.forEach.call($('home').querySelectorAll('[data-eq]'),function(b){b.onclick=function(){PREVST=stats();S.gunEq=+b.dataset.eq;save();buzz(15);LASTBUY='gun:'+b.dataset.eq;home()}});
   if($('bplay'))$('bplay').onclick=startRun;
+  bindBoost(home);
   if($('bsave'))$('bsave').onclick=function(){SAVEUI=!SAVEUI;home();if(SAVEUI)$('home').scrollTop=99999};
   if($('bcopy'))$('bcopy').onclick=function(){var t=$('savetxt');t.value=saveCode();t.select();try{navigator.clipboard.writeText(t.value).then(function(){toast('Save code copied')},function(){toast('Select the code and copy it')})}catch(e){toast('Select the code and copy it')}};
   if($('bload'))$('bload').onclick=function(){var t=$('savetxt').value;if(t.trim()===saveCode()){toast('Paste a different code first');return}if(loadCode(t)){SEL=null;SAVEUI=false;home();toast('Progress loaded: level '+S.level)}else toast('That code is not valid')};
@@ -723,7 +731,7 @@ function home(){
 }
 function bank(won){ // pay out the run: coins collected + a bonus for how far you got
   var pct=won?1:progress(),bonus=Math.round(Math.max(0,pct-G.paid)*(20+G.lv*15)*TUNE.lossPay)+(won?30+G.lv*16+(G.lv%LAYER===0&&G.lv>=S.level?250*layerNo(G.lv):0):0),earn=G.coins+bonus;
-  if(isMod('loot'))earn*=2;G.paid=pct;G.coins=0;S.coins+=earn;var b=S.best||(S.best={});b[G.lv]=Math.max(b[G.lv]||0,Math.round(pct*100));save();return earn}
+  if(isMod('loot'))earn*=2;earn=Math.round(earn*boostM());G.paid=pct;G.coins=0;S.coins+=earn;var b=S.best||(S.best={});b[G.lv]=Math.max(b[G.lv]||0,Math.round(pct*100));save();return earn}
 function bar(pct,best){return '<div style="width:100%;height:14px;background:#ffffff1a;border-radius:7px;position:relative;overflow:hidden"><div style="height:100%;width:'+pct+'%;background:#e8532f"></div>'+(best>pct?'<div style="position:absolute;top:0;bottom:0;left:'+best+'%;width:3px;background:#ffd84a"></div>':'')+'</div>'}
 function win(){
   mode='end';showDrop(false);
@@ -735,10 +743,11 @@ function win(){
     if(!doubled&&adsOk&&canOffer(false))h+='<button class="ad" id="bdbl" style="width:100%">Double Loot +'+earn+'<small>'+offerLabel(false)+'</small></button>';
     if(lv===9)h+='<div class="sec" style="font-size:15px;color:#7dff9a">Advanced upgrades unlocked!</div>';
     if(zoneOf(lv+1)!==zoneOf(lv))h+='<div class="sec" style="font-size:15px">New zone: '+THEMES[zoneOf(lv+1)].name+'</div>';
+    h+=(boostM()>1?'<div class="note" style="color:#7dff9a">Coin Boost ×'+boostM()+' applied</div>':'')+boostBtn();
     h+='<div class="sec">Power up · '+S.coins+' coins</div>'+upRow();
     if(cp)h='<div class="sec" style="font-size:16px;color:#ffd84a">Checkpoint! Layer '+layerNo(lv)+' cleared · +'+(250*layerNo(lv))+' bonus</div>'+h;
     h+=cp&&first?'<button class="play" id="bnext" style="width:100%;background:#d8a21a">▲ Ascend to layer '+layerNo(lv+1)+'</button><button class="ghost" id="bbase">Base</button>':'<button class="play" id="bnext" style="width:100%">Next level</button><button class="ghost" id="bbase">Base</button>';
-    $('end').innerHTML=h;show('end');bindUps($('end'),render);
+    $('end').innerHTML=h;show('end');bindUps($('end'),render);bindBoost(render);
     if($('bdbl'))$('bdbl').onclick=function(){requestAd('Double Loot: +'+earn+' coins',function(){doubled=true;S.coins+=earn;save();render()},false)};
     $('bnext').onclick=cp&&first?home:startRun;$('bbase').onclick=home;
   }
@@ -757,11 +766,12 @@ function fail(){
     var h='<div class="big" style="color:#ff6b6b">Overrun!</div><div class="note">Level '+G.lv+' · reached '+pct+'%'+(pct>prevBest&&prevBest>0?' · new best!':' · best '+best+'%')+'</div>'+bar(pct,best);
     h+='<div class="big" style="font-size:24px">+'+earn+' coins</div>';
     if(G.lv<=2&&S.up.squad+S.up.dmg+S.up.fire<4)h+='<div class="note">Everyone gets overrun at first. Spend your coins and jump back in.</div>';
+    h+=(boostM()>1?'<div class="note" style="color:#7dff9a">Coin Boost ×'+boostM()+' applied</div>':'')+boostBtn();
     h+='<div class="sec">Power up · '+S.coins+' coins</div>'+upRow();
     h+='<button class="play" id="bretry" style="width:100%">Jump back in</button>';
     if(can)h+='<button class="ad" id="brev" style="width:100%">Second Wind · '+back+' troops<small>'+offerLabel(true)+'</small></button>';
     h+='<button class="ghost" id="bbase">Base</button>';
-    $('end').innerHTML=h;show('end');bindUps($('end'),render);
+    $('end').innerHTML=h;show('end');bindUps($('end'),render);bindBoost(render);
     if($('brev'))$('brev').onclick=function(){requestAd('Second Wind: '+back+' troops',function(){G.revives++;G.n=back;G.b=[];G.o.forEach(function(o){o.z+=o.k==='boss'?260:0});G.tide.forEach(function(q){q.z+=300});mode='run';show(null);last=performance.now()},true)};
     $('bretry').onclick=startRun;$('bbase').onclick=home;
   }
